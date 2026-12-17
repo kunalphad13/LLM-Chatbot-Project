@@ -7,127 +7,311 @@
     <title>AI Chatbot</title>
 
     <style>
+        * {
+            box-sizing: border-box;
+        }
+
         body {
             font-family: Arial, sans-serif;
-            background: #f0f2f5;
+            background: #f1f3f9;
             margin: 0;
-            padding: 0;
+            padding: 25px 15px;
         }
 
         .container {
-            width: 90%;
-            max-width: 700px;
-            margin: 50px auto;
+            max-width: 850px;
+            margin: 25px auto;
             background: white;
             padding: 25px;
-            border-radius: 12px;
-            box-shadow: 0 4px 15px #ccc;
+            border-radius: 15px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.12);
         }
 
         h1 {
             text-align: center;
-            color: #333;
+            color: #202b46;
         }
 
-        #chat-box {
-            height: 350px;
+        .toolbar {
+            display: flex;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 15px;
+            flex-wrap: wrap;
+        }
+
+        button {
+            cursor: pointer;
+            border: none;
+            border-radius: 6px;
+            padding: 11px 17px;
+            color: white;
+            background: #2457dc;
+        }
+
+        button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .clear {
+            background: #d93445;
+        }
+
+        .settings {
+            margin-bottom: 15px;
+        }
+
+        .settings label {
+            display: block;
+            font-weight: bold;
+            margin-bottom: 7px;
+        }
+
+        textarea {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #ccc;
+            border-radius: 7px;
+            resize: vertical;
+            font-family: Arial, sans-serif;
+        }
+
+        #instructions {
+            min-height: 65px;
+        }
+
+        #chatbox {
+            height: 400px;
             overflow-y: auto;
             border: 1px solid #ddd;
             padding: 15px;
             margin-bottom: 15px;
+            border-radius: 8px;
+            background: #fcfcff;
         }
 
-        input {
-            width: 75%;
-            padding: 12px;
-            box-sizing: border-box;
-        }
-
-        button {
-            padding: 12px;
-            background: #2563eb;
-            color: white;
-            border: none;
-            cursor: pointer;
+        .message {
+            margin-bottom: 17px;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+            line-height: 1.5;
         }
 
         .user {
-            color: blue;
-            margin: 12px 0;
+            color: #1644cf;
         }
 
         .ai {
-            color: green;
-            margin: 12px 0;
+            color: #13813c;
+        }
+
+        .input-area {
+            display: flex;
+            gap: 8px;
+        }
+
+        #message {
+            flex: 1;
+            min-width: 0;
+            resize: none;
+        }
+
+        #status {
+            color: #666;
+            font-size: 13px;
+            margin-top: 12px;
+        }
+
+        @media(max-width: 600px) {
+            .container {
+                padding: 15px;
+            }
+
+            #chatbox {
+                height: 350px;
+            }
         }
     </style>
 </head>
 
 <body>
-    <div class="container">
-        <h1>🤖 AI Chatbot</h1>
 
-        <div id="chat-box">
-            <p class="ai"><b>AI:</b> Hello! How can I help you?</p>
-        </div>
+<div class="container">
 
-        <input type="text" id="user-input"
-               placeholder="Type your message...">
+    <h1>🤖 AI Chatbot</h1>
 
-        <button id="send-btn" onclick="sendMessage()">Send</button>
+    <div class="toolbar">
+        <button onclick="resetInstructions()">
+            Default Instructions
+        </button>
+
+        <button class="clear" onclick="clearChat()">
+            Clear Chat
+        </button>
     </div>
 
-    <script>
-        async function sendMessage() {
-            const input = document.getElementById("user-input");
-            const chatBox = document.getElementById("chat-box");
-            const message = input.value.trim();
+    <div class="settings">
+        <label for="instructions">
+            Custom AI Instructions
+        </label>
 
-            if (!message) return;
+        <textarea
+            id="instructions"
+            maxlength="1000"
+            placeholder="Example: You are a Python programming teacher.">
+You are a helpful AI assistant. Give simple, clear and accurate answers.
+        </textarea>
+    </div>
 
-            chatBox.innerHTML +=
-                `<p class="user"><b>You:</b> ${escapeHTML(message)}</p>`;
+    <div id="chatbox" aria-live="polite">
+        <div class="message ai">
+            <strong>AI:</strong> Hello! How can I help you today?
+        </div>
+    </div>
 
-            input.value = "";
+    <div class="input-area">
+        <textarea
+            id="message"
+            rows="2"
+            maxlength="4000"
+            placeholder="Type your message..."
+        ></textarea>
 
-            const loading = document.createElement("p");
-            loading.textContent = "AI is thinking...";
-            chatBox.appendChild(loading);
+        <button id="sendBtn" onclick="sendMessage()">
+            Send
+        </button>
+    </div>
 
-            try {
-                const response = await fetch("/chat", {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "application/json"
-                    },
-                    body: JSON.stringify({message: message})
-                });
+    <div id="status">
+        Ready to chat.
+    </div>
 
-                const data = await response.json();
-                loading.remove();
+</div>
 
-                chatBox.innerHTML +=
-                    `<p class="ai"><b>AI:</b> ${escapeHTML(data.reply || "No response")}</p>`;
+<script>
+    let chatHistory = [];
 
-            } catch (error) {
-                loading.textContent = "Unable to connect to AI.";
+    const chatbox = document.getElementById("chatbox");
+    const messageInput = document.getElementById("message");
+    const sendBtn = document.getElementById("sendBtn");
+    const statusText = document.getElementById("status");
+
+    function addMessage(sender, text) {
+        const div = document.createElement("div");
+
+        div.className = "message " +
+            (sender === "You" ? "user" : "ai");
+
+        const label = document.createElement("strong");
+        label.textContent = sender + ": ";
+
+        const content = document.createElement("span");
+        content.textContent = text;
+
+        div.appendChild(label);
+        div.appendChild(content);
+
+        chatbox.appendChild(div);
+        chatbox.scrollTop = chatbox.scrollHeight;
+    }
+
+    async function sendMessage() {
+        const message = messageInput.value.trim();
+
+        if (!message) {
+            statusText.textContent = "Please enter a message.";
+            return;
+        }
+
+        const oldHistory = [...chatHistory];
+
+        addMessage("You", message);
+
+        messageInput.value = "";
+        sendBtn.disabled = true;
+        sendBtn.textContent = "Sending...";
+        statusText.textContent = "AI is thinking...";
+
+        try {
+            const response = await fetch("/chat", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    message: message,
+                    history: oldHistory,
+                    instructions: document.getElementById(
+                        "instructions"
+                    ).value
+                })
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.reply || "Request failed.");
             }
 
-            chatBox.scrollTop = chatBox.scrollHeight;
+            addMessage("AI", data.reply);
+
+            chatHistory.push(
+                { role: "user", content: message },
+                { role: "assistant", content: data.reply }
+            );
+
+            // Keep the latest 12 messages
+            chatHistory = chatHistory.slice(-12);
+
+            if (data.usage) {
+                statusText.textContent =
+                    "Total tokens used in this request: " +
+                    data.usage.total_tokens;
+            } else {
+                statusText.textContent = "Response received.";
+            }
+
+        } catch (error) {
+            addMessage("AI", error.message);
+            statusText.textContent = "Unable to complete the request.";
         }
 
-        function escapeHTML(text) {
-            const div = document.createElement("div");
-            div.textContent = text;
-            return div.innerHTML;
-        }
+        sendBtn.disabled = false;
+        sendBtn.textContent = "Send";
+        messageInput.focus();
+    }
 
-        document.getElementById("user-input")
-            .addEventListener("keydown", function(event) {
-                if (event.key === "Enter") {
-                    sendMessage();
-                }
-            });
-    </script>
+    function clearChat() {
+        chatHistory = [];
+
+        chatbox.innerHTML = "";
+
+        addMessage(
+            "AI",
+            "Hello! Your conversation has been cleared. How can I help?"
+        );
+
+        statusText.textContent = "New conversation started.";
+    }
+
+    function resetInstructions() {
+        document.getElementById("instructions").value =
+            "You are a helpful AI assistant. Give simple, clear and accurate answers.";
+
+        statusText.textContent = "Default instructions restored.";
+    }
+
+    messageInput.addEventListener("keydown", function(event) {
+        if (event.key === "Enter" && !event.shiftKey) {
+            event.preventDefault();
+
+            if (!sendBtn.disabled) {
+                sendMessage();
+            }
+        }
+    });
+</script>
+
 </body>
 </html>
