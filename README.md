@@ -46,4 +46,4 @@ Kunal Phad
 Electronics and Telecommunication Engineering Student
 ## Project Screenshot
 
-![LLM Chatbot Interface](screenshots/chatbot.png)
+![LLM Chatbot Interface](chatbot.png)
