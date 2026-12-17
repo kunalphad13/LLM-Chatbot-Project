@@ -44,3 +44,6 @@ This is an AI-powered chatbot developed using Python, Flask, and the Groq LLM AP
 Kunal Phad
 
 Electronics and Telecommunication Engineering Student
+## Project Screenshot
+
+![LLM Chatbot Interface](screenshots/chatbot.png)
